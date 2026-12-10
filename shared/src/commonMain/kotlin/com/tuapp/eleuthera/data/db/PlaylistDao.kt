@@ -66,7 +66,12 @@ abstract class PlaylistDao {
         if (oldTrackId == newTrackId) return
         updateTrackIdIfAbsent(oldTrackId, newTrackId)
         deleteTrackId(oldTrackId)
+        // El vídeo de YouTube del que vino sigue siendo el mismo (recortes, cambios de volumen…).
+        updateVideoTrackId(oldTrackId, newTrackId)
     }
+
+    @Query("UPDATE video_tracks SET trackId = :newTrackId WHERE trackId = :oldTrackId")
+    abstract suspend fun updateVideoTrackId(oldTrackId: Long, newTrackId: Long)
 
     @Query("DELETE FROM playlist_tracks WHERE playlistId = :playlistId")
     abstract suspend fun clear(playlistId: Long)

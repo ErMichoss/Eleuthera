@@ -97,6 +97,7 @@ dependencies {
 
     // Código común con la versión de escritorio (modelos, tema, pantallas...)
     implementation(project(":shared"))
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")
 
     // Motor de descarga
     val ytdl = "0.18.1"

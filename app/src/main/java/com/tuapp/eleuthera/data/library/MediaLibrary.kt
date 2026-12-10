@@ -83,6 +83,39 @@ class MediaLibrary @Inject constructor(
     }
 
     /**
+     * Como [publish], pero escribiendo directamente lo que llega por [source] (sincronizar con
+     * el PC): sin pasar antes por un archivo temporal, que duplicaba la escritura.
+     */
+    suspend fun publish(source: java.io.InputStream, fileName: String, playlist: String? = null): Uri =
+        withContext(Dispatchers.IO) {
+            val resolver = ctx.contentResolver
+            val folder = playlist?.replace(Regex("""[\\/:*?"<>|]"""), "_")?.trim()?.ifEmpty { null }
+            val path = listOfNotNull(BASE_PATH, folder).joinToString("/")
+            val extension = fileName.substringAfterLast('.', "")
+            val values = ContentValues().apply {
+                put(MediaStore.Audio.Media.DISPLAY_NAME, fileName)
+                put(
+                    MediaStore.Audio.Media.MIME_TYPE,
+                    AudioFormat.entries.firstOrNull { it.extension == extension }?.mimeType ?: "audio/mpeg",
+                )
+                put(MediaStore.Audio.Media.RELATIVE_PATH, path)
+                put(MediaStore.Audio.Media.IS_PENDING, 1)
+            }
+            val uri = resolver.insert(collection, values) ?: error("No se pudo crear el archivo en Música")
+            try {
+                resolver.openOutputStream(uri)?.use { out -> source.copyTo(out, 256 * 1024) }
+                    ?: error("No se pudo escribir en Música")
+                values.clear()
+                values.put(MediaStore.Audio.Media.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+            } catch (e: Exception) {
+                resolver.delete(uri, null, null)   // no dejar entradas a medias
+                throw e
+            }
+            uri
+        }
+
+    /**
      * Sustituye el original por un M4A en la misma ubicación y restaura audio/nombre/MIME si falla.
      * En carpetas SAF el cambio de nombre puede devolver una URI nueva.
      */
